@@ -1,0 +1,38 @@
+name: Deploy Application
+
+on:
+  push:
+    branches:
+      - main  # 这个配置表示当代码推送到 main 分支时触发部署
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest  # 使用 GitHub 提供的 Ubuntu 系统运行工作流
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v2  # 这一步是把你的 GitHub 仓库代码检出到工作流
+
+      - name: Set up Python
+        uses: actions/setup-python@v2  # 设置 Python 环境
+        with:
+          python-version: '3.10'  # 你可以选择你需要的 Python 版本
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt  # 安装 Python 项目的依赖
+
+      - name: Deploy to server via SSH
+        env:
+          SERVER_IP: ${{ secrets.SERVER_IP }}  # 获取服务器 IP 地址（从 Secrets 获取）
+          SERVER_USER: ${{ secrets.SERVER_USER }}  # 获取 SSH 用户名（从 Secrets 获取）
+          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}  # 获取 SSH 私钥（从 Secrets 获取）
+        run: |
+          echo "$SERVER_SSH_KEY" > private_key.pem  # 将 SSH 私钥存入文件
+          chmod 600 private_key.pem  # 设置私钥文件的权限
+          ssh -o StrictHostKeyChecking=no -i private_key.pem $SERVER_USER@$SERVER_IP << 'EOF'
+            cd /path/to/your/project  # 进入项目目录
+            git pull origin main  # 拉取最新代码
+            docker-compose down  # 停止当前容器
+            docker-compose up -d  # 启动新容器
+          EOF
